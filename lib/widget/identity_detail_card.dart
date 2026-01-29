@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import '../models/tenant.dart';
+import '../screen/edit_profile_screen.dart';
 
 class IdentityDetailsCard extends StatelessWidget {
   final Tenant tenant;
+  final VoidCallback? onProfileUpdated;
 
   const IdentityDetailsCard({
     super.key,
     required this.tenant,
+    this.onProfileUpdated,
   });
 
   @override
@@ -43,7 +46,7 @@ class IdentityDetailsCard extends StatelessWidget {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: _buildModifyButton(),
+                  child: _buildModifyButton(context),
                 ),
               ] else ...[
                 Row(
@@ -51,7 +54,7 @@ class IdentityDetailsCard extends StatelessWidget {
                     _buildIcon(),
                     const SizedBox(width: 16),
                     Expanded(child: _buildTitleText()),
-                    _buildModifyButton(),
+                    _buildModifyButton(context),
                   ],
                 ),
               ],
@@ -123,9 +126,19 @@ class IdentityDetailsCard extends StatelessWidget {
     );
   }
 
-  Widget _buildModifyButton() {
+  Widget _buildModifyButton(BuildContext context) {
     return OutlinedButton.icon(
-      onPressed: () {},
+      onPressed: () async {
+        final result = await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const EditProfileScreen(),
+          ),
+        );
+        if (result == true && onProfileUpdated != null) {
+          onProfileUpdated!();
+        }
+      },
       icon: const Icon(Icons.edit_outlined, size: 16),
       label: const Text('Modify'),
       style: OutlinedButton.styleFrom(
@@ -162,13 +175,13 @@ class IdentityDetailsCard extends StatelessWidget {
     return Column(
       children: [
         _buildInfoField(
-          label: 'ASSIGNED PROPERTY ID',
-          value: tenant.propertyId.toString(),
+          label: 'EMAIL ADDRESS',
+          value: tenant.email ?? 'N/A',
         ),
         const SizedBox(height: 24),
         _buildInfoField(
-          label: 'RESIDENT FROM',
-          value: tenant.startDate,
+          label: 'ADDRESS',
+          value: tenant.address ?? 'N/A',
         ),
       ],
     );

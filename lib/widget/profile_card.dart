@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../models/user.dart';
+import '../services/api_service.dart';
 
 class ProfileCard extends StatelessWidget {
-  const ProfileCard({super.key});
+  final User? user;
+
+  const ProfileCard({super.key, this.user});
 
   @override
   Widget build(BuildContext context) {
@@ -27,13 +31,17 @@ class ProfileCard extends StatelessWidget {
                 height: 100,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  image: const DecorationImage(
-                    image: NetworkImage(
-                      'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400',
-                    ),
-                    fit: BoxFit.cover,
-                  ),
+                  color: Colors.grey[200],
+                  image: user?.profilePhoto != null
+                      ? DecorationImage(
+                          image: NetworkImage(ApiService.getImageUrl(user!.profilePhoto)),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
                 ),
+                child: user?.profilePhoto == null
+                    ? const Icon(Icons.person, size: 50, color: Colors.grey)
+                    : null,
               ),
               Positioned(
                 bottom: 0,
@@ -64,9 +72,9 @@ class ProfileCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Rajiv Shrestha',
-                  style: TextStyle(
+                Text(
+                  user?.fullName ?? 'N/A',
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
@@ -74,12 +82,15 @@ class ProfileCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
-                      'RAJIV@GMAIL.COM',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                        letterSpacing: 0.5,
+                    Expanded(
+                      child: Text(
+                        user?.email.toUpperCase() ?? 'N/A',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                          letterSpacing: 0.5,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -89,7 +100,7 @@ class ProfileCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.green[50],
+                        color: (user?.isActive ?? true) ? Colors.green[50] : Colors.red[50],
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Row(
@@ -97,18 +108,18 @@ class ProfileCard extends StatelessWidget {
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(
-                              color: Colors.green,
+                            decoration: BoxDecoration(
+                              color: (user?.isActive ?? true) ? Colors.green : Colors.red,
                               shape: BoxShape.circle,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Text(
-                            'ACTIVE',
+                          Text(
+                            (user?.isActive ?? true) ? 'ACTIVE' : 'INACTIVE',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: Colors.green,
+                              color: (user?.isActive ?? true) ? Colors.green : Colors.red,
                               letterSpacing: 0.5,
                             ),
                           ),

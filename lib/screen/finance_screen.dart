@@ -5,6 +5,8 @@ import 'properties_screen.dart';
 import 'tenants_screen.dart';
 import '../models/transaction.dart';
 import '../models/tenant.dart';
+import '../models/property.dart';
+import '../models/unit.dart';
 import '../services/api_service.dart';
 import 'package:intl/intl.dart';
 
@@ -33,11 +35,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
       _error = '';
     });
     try {
-      final response = await ApiService().dio.get('/landlord/transactions');
-      final List data = response.data;
+      final transactions = await ApiService().getTransactions();
       if (mounted) {
         setState(() {
-          _transactions = data.map((json) => Transaction.fromJson(json)).toList();
+          _transactions = transactions;
           _isLoading = false;
         });
       }
@@ -101,10 +102,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ),
             ],
           ),
-          body: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          body: RefreshIndicator(
+            onRefresh: _fetchTransactions,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 // Date Header
                 Container(
                   color: Colors.white,
@@ -122,9 +126,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                           letterSpacing: 0.5,
                         ),
                       ),
-                      const Text(
-                        '2082 Poush 08',
-                        style: TextStyle(
+                      Text(
+                        DateFormat('yyyy MMMM dd').format(DateTime.now()),
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.black,
                           fontWeight: FontWeight.w600,
@@ -142,126 +146,19 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (isMobile)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            RichText(
-                              text: const TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Financial ',
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: 'Intelligence',
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFFE91E63),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: () {},
-                                icon: const Icon(
-                                  Icons.download_outlined,
-                                  size: 16,
-                                  color: Color(0xFFE91E63),
-                                ),
-                                label: const Text(
-                                  'Generate Report',
-                                  style: TextStyle(
-                                    color: Color(0xFFE91E63),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: Color(0xFFE91E63)),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      else
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: RichText(
-                                text: const TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: 'Financial ',
-                                      style: TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: 'Intelligence',
-                                      style: TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFFE91E63),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () {},
-                              icon: const Icon(
-                                Icons.download_outlined,
-                                size: 16,
-                                color: Color(0xFFE91E63),
-                              ),
-                              label: const Text(
-                                'Generate Report',
-                                style: TextStyle(
-                                  color: Color(0xFFE91E63),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFFE91E63)),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      const SizedBox(height: 8),
                       const Text(
-                        'Comprehensive ledger tracking and portfolio revenue analytics.',
+                        'Finance',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
+                        ),
+                      ),
+                      Text(
+                        'Robust Financial Registry & Ledger Analysis',
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.grey,
+                          color: Colors.grey.shade600,
                         ),
                       ),
                     ],
@@ -277,9 +174,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                     children: [
                       Expanded(
                         child: _buildFinancialCard(
-                          title: 'TOTAL INCOME',
+                          title: 'TOTAL REVENUE COLLECTED',
                           value: 'Rs. ${NumberFormat("#,##,###").format(totalIncome)}',
-                          subtitle: 'SUCCESSFULLY COLLECTED',
+                          subtitle: 'CUMULATIVE INFLOW',
                           iconData: Icons.trending_up,
                           iconColor: const Color(0xFF4CAF50),
                           iconBgColor: const Color(0xFFE8F5E9),
@@ -289,9 +186,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _buildFinancialCard(
-                          title: 'PENDING DUES',
+                          title: 'TOTAL RECEIVABLE (BACKLOG)',
                           value: 'Rs. ${NumberFormat("#,##,###").format(pendingDues)}',
-                          subtitle: 'ACTION REQUIRED',
+                          subtitle: 'OUTSTANDING BALANCE',
                           iconData: Icons.trending_down,
                           iconColor: const Color(0xFFF44336),
                           iconBgColor: const Color(0xFFFFEBEE),
@@ -302,46 +199,25 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 12),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _buildTransactionVolumeCard(),
-                ),
-
                 const SizedBox(height: 24),
 
-                // Recent Ledger Section
+                // Transactions Section
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      RichText(
-                        text: const TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Recent ',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
-                              ),
-                            ),
-                            TextSpan(
-                              text: 'Ledger',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFE91E63),
-                              ),
-                            ),
-                          ],
+                      const Text(
+                        'Transactions',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
                         ),
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Detailed history of all financial activities',
+                        'View Details',
                         style: TextStyle(
                           fontSize: 13,
                           color: Colors.grey,
@@ -353,24 +229,17 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
                 const SizedBox(height: 16),
 
-                // Ledger Table or List
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: _isLoading 
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: Padding(padding: EdgeInsets.symmetric(vertical: 40), child: CircularProgressIndicator()))
                       : _error.isNotEmpty 
-                      ? Center(child: Text(_error))
+                      ? Center(child: Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Text(_error)))
                       : _transactions.isEmpty
-                      ? const Center(child: Text('No transactions found'))
+                      ? const Center(child: Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Text('No transactions found')))
                       : isMobile
                       ? Column(
-                          children: _transactions.map((t) => _buildMobileLedgerCard(
-                                date: t.date,
-                                category: t.type,
-                                memo: t.description,
-                                amount: 'Rs. ${NumberFormat("#,##,###").format(t.amount)}',
-                                status: t.isPaid ? 'CLOSED' : 'PENDING',
-                              )).toList(),
+                          children: _transactions.map((t) => _buildMobileLedgerCard(t)).toList(),
                         )
                       : Container(
                           decoration: BoxDecoration(
@@ -411,9 +280,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                       ),
                                     ),
                                     Expanded(
-                                      flex: 2,
+                                      flex: 1,
                                       child: Text(
-                                        'CATEGORY',
+                                        'TYPE',
                                         style: TextStyle(
                                           fontSize: 10,
                                           color: Colors.grey.shade600,
@@ -424,6 +293,18 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                     ),
                                     Expanded(
                                       flex: 2,
+                                      child: Text(
+                                        'TENANT',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.grey.shade600,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 3,
                                       child: Text(
                                         'DESCRIPTION',
                                         style: TextStyle(
@@ -447,32 +328,15 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                         textAlign: TextAlign.right,
                                       ),
                                     ),
-                                    Expanded(
-                                      flex: 1,
-                                      child: Text(
-                                        'STATUS',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.grey.shade600,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.5,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
+                                    const SizedBox(width: 48), // Padding for action button
                                   ],
                                 ),
                               ),
 
                               // Table Rows
                               ...List.generate(_transactions.length, (index) {
-                                final t = _transactions[index];
                                 return _buildLedgerRow(
-                                  date: t.date,
-                                  category: t.type,
-                                  memo: t.description,
-                                  amount: 'Rs. ${NumberFormat("#,##,###").format(t.amount)}',
-                                  status: t.isPaid ? 'CLOSED' : 'PENDING',
+                                  transaction: _transactions[index],
                                   isLast: index == _transactions.length - 1,
                                 );
                               }),
@@ -516,13 +380,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ],
             ),
           ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () {
-              _showAddTransactionDialog();
-            },
-            backgroundColor: const Color(0xFFE91E63),
-            child: const Icon(Icons.add),
-          ),
+        ),
+
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: _selectedIndex,
             selectedItemColor: const Color(0xFFE91E63),
@@ -594,6 +453,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 label: 'Settings',
               ),
             ],
+          ),
+          floatingActionButton: FloatingActionButton(
+            backgroundColor: const Color(0xFFE91E63),
+            onPressed: () => _showAddTransactionDialog(),
+            child: const Icon(Icons.add, color: Colors.white),
           ),
         );
       },
@@ -753,11 +617,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
   Widget _buildLedgerRow({
-    required String date,
-    required String category,
-    required String memo,
-    required String amount,
-    required String status,
+    required Transaction transaction,
     required bool isLast,
   }) {
     return Container(
@@ -777,7 +637,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           Expanded(
             flex: 2,
             child: Text(
-              date,
+              transaction.date,
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
@@ -785,19 +645,19 @@ class _FinanceScreenState extends State<FinanceScreen> {
             ),
           ),
           Expanded(
-            flex: 2,
+            flex: 1,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               decoration: BoxDecoration(
                 color: const Color(0xFFE3F2FD),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                category,
+                transaction.type.substring(0, 1), // Short type
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 10,
                   color: Color(0xFF2196F3),
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -806,72 +666,87 @@ class _FinanceScreenState extends State<FinanceScreen> {
           Expanded(
             flex: 2,
             child: Text(
-              memo,
+              transaction.tenant?['full_name'] ?? 'N/A',
+              style: const TextStyle(fontSize: 13),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              transaction.description ?? 'No memo',
               style: TextStyle(
                 fontSize: 13,
                 color: Colors.grey.shade600,
               ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           Expanded(
             flex: 2,
             child: Text(
-              amount,
-              style: const TextStyle(
+              'Rs. ${NumberFormat("#,###").format(transaction.amount)}',
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
+                color: transaction.isPaid ? Colors.green : Colors.red,
               ),
               textAlign: TextAlign.right,
             ),
           ),
-          Expanded(
-            flex: 1,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F5E9),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF4CAF50),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Expanded(
-                    child: Text(
-                      'CLOSED',
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: Color(0xFF4CAF50),
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, size: 18),
+            onSelected: (val) {
+              if (val == 'edit') {
+                _showAddTransactionDialog(transaction: transaction);
+              } else if (val == 'delete') {
+                _confirmDeleteTransaction(transaction);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit')),
+              const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMobileLedgerCard({
-    required String date,
-    required String category,
-    required String memo,
-    required String amount,
-    required String status,
-  }) {
+  void _confirmDeleteTransaction(Transaction t) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Transaction'),
+        content: const Text('Are you sure you want to delete this record?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              try {
+                await ApiService().deleteTransaction(t.id!);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  _fetchTransactions();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Deleted successfully')));
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
+                }
+              }
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileLedgerCard(Transaction t) {
     return Container(
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -890,27 +765,48 @@ class _FinanceScreenState extends State<FinanceScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                date,
+                t.date,
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: Colors.grey,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE3F2FD),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  category,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF2196F3),
-                    fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                   Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE3F2FD),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      t.type,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF2196F3),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTapDown: (details) {
+                      showMenu(
+                        context: context,
+                        position: RelativeRect.fromLTRB(details.globalPosition.dx, details.globalPosition.dy, 0, 0),
+                        items: [
+                          const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                          const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                        ],
+                      ).then((val) {
+                        if (val == 'edit') _showAddTransactionDialog(transaction: t);
+                        if (val == 'delete') _confirmDeleteTransaction(t);
+                      });
+                    },
+                    child: const Icon(Icons.more_horiz, color: Colors.grey),
+                  ),
+                ],
               ),
             ],
           ),
@@ -923,12 +819,17 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      memo,
+                      t.tenant?['full_name'] ?? 'N/A',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: Colors.black,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.description ?? 'No memo',
+                      style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
                     ),
                   ],
                 ),
@@ -937,18 +838,18 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    amount,
-                    style: const TextStyle(
+                    'Rs. ${NumberFormat("#,###").format(t.amount)}',
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black,
+                      color: t.isPaid ? Colors.green : Colors.red,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F5E9),
+                      color: t.isPaid ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Row(
@@ -957,17 +858,17 @@ class _FinanceScreenState extends State<FinanceScreen> {
                         Container(
                           width: 6,
                           height: 6,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF4CAF50),
+                          decoration: BoxDecoration(
+                            color: t.isPaid ? const Color(0xFF4CAF50) : const Color(0xFFF44336),
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Text(
-                          'CLOSED',
+                        Text(
+                          t.isPaid ? 'PAID' : 'PENDING',
                           style: TextStyle(
                             fontSize: 9,
-                            color: Color(0xFF4CAF50),
+                            color: t.isPaid ? const Color(0xFF4CAF50) : const Color(0xFFF44336),
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -983,72 +884,131 @@ class _FinanceScreenState extends State<FinanceScreen> {
     );
   }
 
-  void _showAddTransactionDialog() async {
+  void _showAddTransactionDialog({Transaction? transaction}) async {
     final List<Tenant> tenants = [];
-    bool isLoadingTenants = true;
+    final List<Property> properties = [];
+    final List<Unit> units = [];
+    bool isLoadingMetadata = true;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
-          if (isLoadingTenants) {
-            ApiService().dio.get('/landlord/tenants').then((response) {
-              final List data = response.data;
+          if (isLoadingMetadata) {
+            Future.wait([
+              ApiService().getTenants(),
+              ApiService().getProperties(),
+              ApiService().getUnits(),
+            ]).then((results) {
               if (context.mounted) {
                 setDialogState(() {
-                  tenants.addAll(data.map((json) => Tenant.fromJson(json)).toList());
-                  isLoadingTenants = false;
+                  tenants.addAll(results[0].cast<Tenant>());
+                  properties.addAll(results[1].cast<Property>());
+                  units.addAll(results[2].cast<Unit>());
+                  isLoadingMetadata = false;
                 });
               }
             }).catchError((e) {
               if (context.mounted) {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to load tenants: $e')),
+                  SnackBar(content: Text('Failed to load metadata: $e')),
                 );
               }
             });
           }
 
-          final TextEditingController amountController = TextEditingController();
-          final TextEditingController descriptionController = TextEditingController();
-          String? selectedTenantId;
-          String selectedType = 'RENT';
-          DateTime selectedDate = DateTime.now();
-          bool isPaid = true;
+          final TextEditingController dueAmountController = TextEditingController(text: transaction?.dueAmount.toString() ?? transaction?.amount.toString() ?? '');
+          final TextEditingController paidAmountController = TextEditingController(text: transaction?.paidAmount.toString() ?? transaction?.amount.toString() ?? '');
+          final TextEditingController descriptionController = TextEditingController(text: transaction?.description);
+          int? selectedTenantId = transaction?.tenantId;
+          int? selectedPropertyId = transaction?.propertyId;
+          int? selectedUnitId = transaction?.unitId;
+          String selectedType = transaction?.type ?? 'RENT';
+          String selectedPaymentMethod = transaction?.paymentMethod ?? 'CASH';
+          DateTime selectedDate = transaction != null ? DateTime.parse(transaction.date) : DateTime.now();
+          bool isPaid = transaction?.isPaid ?? true;
           bool isSaving = false;
 
           return AlertDialog(
-            title: const Text('Record New Payment'),
-            content: isLoadingTenants
+            title: Text(transaction == null ? 'Record New Transaction' : 'Edit Transaction'),
+            content: isLoadingMetadata
                 ? const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()))
                 : SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: selectedTenantId,
-                          decoration: const InputDecoration(labelText: 'Tenant'),
+                        DropdownButtonFormField<int>(
+                          value: selectedPropertyId,
+                          decoration: const InputDecoration(labelText: 'Property (Optional)'),
+                          items: properties.map((p) => DropdownMenuItem(
+                            value: p.id,
+                            child: Text(p.name),
+                          )).toList(),
+                          onChanged: (val) => setDialogState(() {
+                            selectedPropertyId = val;
+                            selectedUnitId = null; // Reset unit choice
+                          }),
+                        ),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<int>(
+                          value: selectedUnitId,
+                          decoration: const InputDecoration(labelText: 'Unit (Optional)'),
+                          items: units
+                              .where((u) => selectedPropertyId == null || u.propertyId == selectedPropertyId)
+                              .map((u) => DropdownMenuItem(
+                            value: u.id,
+                            child: Text(u.unitNumber),
+                          )).toList(),
+                          onChanged: (val) => setDialogState(() => selectedUnitId = val),
+                        ),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<int>(
+                          value: selectedTenantId,
+                          decoration: const InputDecoration(labelText: 'Tenant (Required for RENT)'),
                           items: tenants.map((t) => DropdownMenuItem(
-                            value: t.id.toString(),
+                            value: t.id,
                             child: Text(t.fullName),
                           )).toList(),
                           onChanged: (val) => setDialogState(() => selectedTenantId = val),
                         ),
                         const SizedBox(height: 16),
-                        TextFormField(
-                          controller: amountController,
-                          decoration: const InputDecoration(labelText: 'Amount (Rs.)'),
-                          keyboardType: TextInputType.number,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: dueAmountController,
+                                decoration: const InputDecoration(labelText: 'Due Amt'),
+                                keyboardType: TextInputType.number,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: paidAmountController,
+                                decoration: const InputDecoration(labelText: 'Paid Amt'),
+                                keyboardType: TextInputType.number,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
-                          initialValue: selectedType,
+                          value: selectedType,
                           decoration: const InputDecoration(labelText: 'Type'),
-                          items: ['RENT', 'SECURITY_DEPOSIT', 'UTILITIES', 'MAINTENANCE', 'OTHER']
+                          items: ['RENT', 'MAINTENANCE', 'SECURITY', 'OTHER']
                               .map((type) => DropdownMenuItem(value: type, child: Text(type)))
                               .toList(),
                           onChanged: (val) => setDialogState(() => selectedType = val!),
+                        ),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<String>(
+                          value: selectedPaymentMethod,
+                          decoration: const InputDecoration(labelText: 'Payment Method'),
+                          items: ['CASH', 'BANK', 'ONLINE']
+                              .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                              .toList(),
+                          onChanged: (val) => setDialogState(() => selectedPaymentMethod = val!),
                         ),
                         const SizedBox(height: 16),
                         ListTile(
@@ -1084,34 +1044,52 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
-                onPressed: isSaving || isLoadingTenants ? null : () async {
-                  if (selectedTenantId == null || amountController.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Please fill required fields')),
-                    );
-                    return;
-                  }
-                  setDialogState(() => isSaving = true);
-                  try {
-                    await ApiService().dio.post('/landlord/transactions', data: {
-                      'tenant_id': int.parse(selectedTenantId!),
-                      'amount': double.parse(amountController.text),
-                      'type': selectedType,
-                      'date': DateFormat('yyyy-MM-dd').format(selectedDate),
-                      'description': descriptionController.text,
-                      'is_paid': isPaid,
-                    });
+                  onPressed: isSaving || isLoadingMetadata ? null : () async {
+                    if ((selectedType == 'RENT' && selectedTenantId == null) || dueAmountController.text.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Please fill required fields')),
+                      );
+                      return;
+                    }
+                    setDialogState(() => isSaving = true);
+                    try {
+                      final dueAmt = double.parse(dueAmountController.text);
+                      final paidAmt = double.parse(paidAmountController.text);
+                      final tData = Transaction(
+                        id: transaction?.id ?? 0,
+                        tenantId: selectedTenantId,
+                        propertyId: selectedPropertyId,
+                        unitId: selectedUnitId,
+                        amount: paidAmt, // Mapping to paidAmt for legacy
+                        dueAmount: dueAmt,
+                        paidAmount: paidAmt,
+                        type: selectedType,
+                        date: DateFormat('yyyy-MM-dd').format(selectedDate),
+                        description: descriptionController.text,
+                        isPaid: isPaid,
+                        paymentMethod: selectedPaymentMethod,
+                      );
+
+                    if (transaction == null) {
+                      await ApiService().addTransaction(tData);
+                    } else {
+                      await ApiService().updateTransaction(transaction.id!, tData);
+                    }
+
                     if (context.mounted) {
                       Navigator.pop(context);
                       _fetchTransactions();
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Transaction recorded successfully!'), backgroundColor: Colors.green),
+                        SnackBar(
+                          content: Text('Transaction ${transaction == null ? 'recorded' : 'updated'} successfully!'), 
+                          backgroundColor: Colors.green
+                        ),
                       );
                     }
                   } catch (e) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Failed to record transaction: $e'), backgroundColor: Colors.red),
+                        SnackBar(content: Text('Failed: $e'), backgroundColor: Colors.red),
                       );
                     }
                   } finally {
@@ -1123,7 +1101,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 ),
                 child: isSaving 
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : const Text('Save', style: TextStyle(color: Colors.white)),
+                  : Text(transaction == null ? 'Save' : 'Update', style: const TextStyle(color: Colors.white)),
               ),
             ],
           );

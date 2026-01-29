@@ -4,8 +4,11 @@ import 'setting_screen.dart';
 import 'dashboard_screen.dart';
 import 'finance_screen.dart';
 import 'tenants_screen.dart';
+import 'units_screen.dart';
 import '../models/property.dart';
+import '../models/unit.dart';
 import '../services/api_service.dart';
+import 'package:intl/intl.dart';
 
 class PropertiesScreen extends StatefulWidget {
   const PropertiesScreen({super.key});
@@ -18,6 +21,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
   int _selectedIndex = 1;
 
   List<Property> _properties = [];
+  List<Unit> _units = [];
   bool _isLoading = true;
   String _error = '';
 
@@ -33,11 +37,12 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
       _error = '';
     });
     try {
-      final response = await ApiService().dio.get('/landlord/properties');
-      final List data = response.data;
+      final properties = await ApiService().getProperties();
+      final units = await ApiService().getUnits();
       if (mounted) {
         setState(() {
-          _properties = data.map((json) => Property.fromJson(json)).toList();
+          _properties = properties;
+          _units = units;
           _isLoading = false;
         });
       }
@@ -94,152 +99,190 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Date Header
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "TODAY'S DATE",
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey.shade600,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
+      body: RefreshIndicator(
+        onRefresh: _fetchProperties,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Date Header
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "TODAY'S DATE",
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey.shade600,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
-                  const Text(
-                    '2082 Poush 08',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.black,
-                      fontWeight: FontWeight.w600,
+                    Text(
+                      DateFormat('yyyy MMMM dd').format(DateTime.now()),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.black,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            // Title and Add Button
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  RichText(
-                    text: const TextSpan(
+              // Title and Add Button
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextSpan(
-                          text: 'Property ',
+                        const Text(
+                          'Properties',
                           style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.bold,
                             color: Colors.black,
                           ),
                         ),
-                        TextSpan(
-                          text: 'Assets',
+                        Text(
+                          'Property Details',
                           style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        _showAddPropertyDialog(context);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.grey.shade400,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text(
+                        'Add Property',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+
+              const SizedBox(height: 12),
+
+              // Properties List
+              if (_isLoading)
+                const Center(child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: CircularProgressIndicator(),
+                ))
+              else if (_error.isNotEmpty)
+                Center(child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Text(_error),
+                ))
+              else if (_properties.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFCE4EC),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.home_outlined,
+                            size: 48,
                             color: Color(0xFFE91E63),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        const Text(
+                          'Add Property',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'No properties found',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        ElevatedButton(
+                          onPressed: () {
+                            _showAddPropertyDialog(context);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.grey.shade400,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: const Text(
+                            'Add Property',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  FloatingActionButton.extended(
-                    onPressed: () {
-                      _showAddPropertyDialog(context);
-                    },
-                    backgroundColor: const Color(0xFFE91E63),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add'),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: const Text(
-                'Overview and management of your rental real estate portfolio.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Properties List
-            if (_isLoading)
-              const Center(child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: CircularProgressIndicator(),
-              ))
-            else if (_error.isNotEmpty)
-              Center(child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text(_error),
-              ))
-            else if (_properties.isEmpty)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
-                    children: [
-                      Icon(
-                        Icons.home_work_outlined,
-                        size: 64,
-                        color: Colors.grey.shade300,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No properties found',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
+                    children: List.generate(
+                      _properties.length,
+                          (index) => _buildPropertyCard(_properties[index], index),
+                    ),
                   ),
                 ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: List.generate(
-                    _properties.length,
-                        (index) => _buildPropertyCard(_properties[index], index),
-                  ),
-                ),
-              ),
 
-            const SizedBox(height: 80),
-          ],
+              const SizedBox(height: 80),
+            ],
+          ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          _showAddPropertyDialog(context);
-        },
-        backgroundColor: const Color(0xFFE91E63),
-        child: const Icon(Icons.add),
-      ),
+
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         selectedItemColor: const Color(0xFFE91E63),
@@ -383,9 +426,17 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   ],
                 ),
               ),
-              PopupMenuButton(
+              PopupMenuButton<String>(
+                onSelected: (value) {
+                  if (value == 'edit') {
+                    _showAddPropertyDialog(context, property: property);
+                  } else if (value == 'delete') {
+                    _confirmDeleteProperty(property);
+                  }
+                },
                 itemBuilder: (context) => [
                   const PopupMenuItem(
+                    value: 'edit',
                     child: Row(
                       children: [
                         Icon(Icons.edit, size: 18),
@@ -395,6 +446,7 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                     ),
                   ),
                   const PopupMenuItem(
+                    value: 'delete',
                     child: Row(
                       children: [
                         Icon(Icons.delete, size: 18, color: Colors.red),
@@ -443,13 +495,13 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
 
           const SizedBox(height: 16),
 
-          // Stats row (Derived or placeholder for now)
+          // Stats row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildPropertyStat('UNITS', 'N/A'),
-              _buildPropertyStat('OCCUPANCY', 'N/A'),
-              _buildPropertyStat('REVENUE', 'N/A'),
+              _buildPropertyStat('UNITS', _units.where((u) => u.propertyId == property.id).length.toString()),
+              _buildPropertyStat('OCCUPANCY', '0%'), // Placeholder for now
+              _buildPropertyStat('REVENUE', 'Rs. 0'), // Placeholder for now
             ],
           ),
 
@@ -502,9 +554,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Managing units for ${property.name}'),
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => UnitsScreen(property: property),
                       ),
                     );
                   },
@@ -579,10 +632,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
     );
   }
 
-  void _showAddPropertyDialog(BuildContext context) {
-    final TextEditingController nameController = TextEditingController();
-    final TextEditingController addressController = TextEditingController();
-    final TextEditingController typeController = TextEditingController(text: 'Residential');
+  void _showAddPropertyDialog(BuildContext context, {Property? property}) {
+    final TextEditingController nameController = TextEditingController(text: property?.name);
+    final TextEditingController addressController = TextEditingController(text: property?.address);
+    final TextEditingController typeController = TextEditingController(text: property?.type ?? 'Residential');
     bool isSaving = false;
 
     showDialog(
@@ -605,19 +658,19 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       RichText(
-                        text: const TextSpan(
+                        text: TextSpan(
                           children: [
                             TextSpan(
-                              text: 'Register ',
-                              style: TextStyle(
+                              text: property == null ? 'Register ' : 'Update ',
+                              style: const TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF1A237E),
                               ),
                             ),
                             TextSpan(
-                              text: 'New Asset',
-                              style: TextStyle(
+                              text: 'Asset',
+                              style: const TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFFE91E63),
@@ -636,7 +689,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                   const SizedBox(height: 8),
 
                   Text(
-                    'Add a new property to your real estate portfolio',
+                    property == null 
+                      ? 'Add a new property to your real estate portfolio'
+                      : 'Modify existing property details',
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey.shade600,
@@ -684,22 +739,33 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             }
                             setDialogState(() => isSaving = true);
                             try {
-                              await ApiService().dio.post('/landlord/properties', data: {
-                                'name': nameController.text,
-                                'address': addressController.text,
-                                'type': typeController.text,
-                              });
+                              final newProperty = Property(
+                                id: property?.id ?? 0,
+                                name: nameController.text,
+                                address: addressController.text,
+                                type: typeController.text,
+                              );
+
+                              if (property == null) {
+                                await ApiService().addProperty(newProperty);
+                              } else {
+                                await ApiService().updateProperty(property.id!, newProperty);
+                              }
+
                               if (context.mounted) {
                                 Navigator.pop(context);
                                 _fetchProperties();
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Property added successfully!'), backgroundColor: Color(0xFFE91E63)),
+                                  SnackBar(
+                                    content: Text('Property ${property == null ? 'added' : 'updated'} successfully!'), 
+                                    backgroundColor: const Color(0xFFE91E63)
+                                  ),
                                 );
                               }
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Failed to add property: $e'), backgroundColor: Colors.red),
+                                  SnackBar(content: Text('Failed: $e'), backgroundColor: Colors.red),
                                 );
                               }
                             } finally {
@@ -712,7 +778,8 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                           ),
                           child: isSaving 
                               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : const Text('SAVE PROPERTY', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                              : Text(property == null ? 'SAVE PROPERTY' : 'UPDATE PROPERTY', 
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         ),
                       ),
                     ],
@@ -722,6 +789,40 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _confirmDeleteProperty(Property property) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Property'),
+        content: Text('Are you sure you want to delete ${property.name}? This will also delete all associated units and tenants.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              try {
+                await ApiService().deleteProperty(property.id!);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  _fetchProperties();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Property deleted successfully')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
     );
   }

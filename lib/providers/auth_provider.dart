@@ -30,45 +30,23 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(String identifier, String password) async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      final response = await _apiService.dio.post('/auth/login', data: {
-        'identifier': email,
-        'password': password,
-        'role': 'landlord',
-      });
+      final response = await _apiService.login(identifier, password, 'landlord');
+      
+      _token = response.token;
+      _user = response.user;
+      _apiService.setToken(_token!);
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        debugPrint('Login Response: ${response.data}'); // Debug logging
-        final tokenData = response.data['token'];
-        final userData = response.data['user'];
-
-        if (tokenData == null) {
-           throw 'Token is null in response';
-        }
-        
-        _token = tokenData.toString();
-        
-        if (userData == null) {
-           throw 'User data is null in response';
-        }
-        // print keys for debugging
-        debugPrint('User keys: ${userData.keys.toList()}');
-
-        _user = User.fromJson(userData);
-
-        _apiService.setToken(_token!);
-
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('auth_token', _token!);
-        
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_token', _token!);
+      
+      _isLoading = false;
+      notifyListeners();
+      return true;
     } on DioException catch (e) {
       debugPrint('Login error: ${e.response?.data}');
       _isLoading = false;
@@ -100,5 +78,63 @@ class AuthProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     notifyListeners();
+  }
+
+  Future<bool> tenantLogin(String phone, String password) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.tenantLogin(phone, password);
+      
+      _token = response.token;
+      _user = response.user;
+      _apiService.setToken(_token!);
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_token', _token!);
+      
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } on DioException catch (e) {
+      debugPrint('Tenant login error: ${e.response?.data}');
+      _isLoading = false;
+      notifyListeners();
+      String errorMessage = 'Connection error';
+      if (e.response?.data != null && e.response!.data is Map) {
+        final data = e.response!.data;
+        errorMessage = data['message'] ?? data['error'] ?? data.toString();
+      } else {
+        errorMessage = e.message ?? 'Unknown error';
+      }
+      throw errorMessage;
+    } catch (e) {
+      debugPrint('Generic error during tenant login: $e');
+      _isLoading = false;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> refreshToken() async {
+    try {
+      final newToken = await _apiService.refreshToken();
+      _token = newToken;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Token refresh failed: $e');
+      // If refresh fails, logout the user
+      await logout();
+    }
+  }
+
+  Future<void> registerDeviceToken(String fcmToken) async {
+    try {
+      await _apiService.registerDeviceToken(fcmToken);
+    } catch (e) {
+      debugPrint('Failed to register device token: $e');
+      // Don't throw, just log the error
+    }
   }
 }

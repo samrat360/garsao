@@ -1,39 +1,34 @@
 class DashboardData {
+  final int totalTenants;
+  final double monthlyIncome;
+  final double pendingDues;
   final int totalProperties;
-  final int activeTenants;
   final double occupancyRate;
-  final FinancialSummary financialSummary;
+  final double collectionRate;
+  final double retentionRate;
+  final List<String> tenantsDueSoon;
 
   DashboardData({
+    required this.totalTenants,
+    required this.monthlyIncome,
+    required this.pendingDues,
     required this.totalProperties,
-    required this.activeTenants,
     required this.occupancyRate,
-    required this.financialSummary,
+    required this.collectionRate,
+    required this.retentionRate,
+    required this.tenantsDueSoon,
   });
 
   factory DashboardData.fromJson(Map<String, dynamic> json) {
     return DashboardData(
+      totalTenants: json['total_tenants'] ?? 0,
+      monthlyIncome: (json['monthly_income'] as num?)?.toDouble() ?? 0.0,
+      pendingDues: (json['pending_dues'] as num?)?.toDouble() ?? 0.0,
       totalProperties: json['total_properties'] ?? 0,
-      activeTenants: json['active_tenants'] ?? 0,
       occupancyRate: (json['occupancy_rate'] as num?)?.toDouble() ?? 0.0,
-      financialSummary: FinancialSummary.fromJson(json['financial_summary'] ?? {}),
-    );
-  }
-}
-
-class FinancialSummary {
-  final double totalRevenue;
-  final double pendingPayments;
-
-  FinancialSummary({
-    required this.totalRevenue,
-    required this.pendingPayments,
-  });
-
-  factory FinancialSummary.fromJson(Map<String, dynamic> json) {
-    return FinancialSummary(
-      totalRevenue: (json['total_revenue'] as num?)?.toDouble() ?? 0.0,
-      pendingPayments: (json['pending_payments'] as num?)?.toDouble() ?? 0.0,
+      collectionRate: (json['collection_rate'] as num?)?.toDouble() ?? 0.0,
+      retentionRate: (json['retention_rate'] as num?)?.toDouble() ?? 0.0,
+      tenantsDueSoon: (json['tenants_due_soon'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
     );
   }
 }

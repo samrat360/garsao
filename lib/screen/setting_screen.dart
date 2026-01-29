@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/tenant.dart';
+import '../models/user.dart';
+import '../services/api_service.dart';
 import 'package:gharsacho/widget/identity_detail_card.dart';
 import 'package:gharsacho/widget/profile_card.dart';
 import 'package:gharsacho/widget/tab_button.dart';
@@ -20,15 +22,51 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   int _selectedTab = 0;
   int _selectedIndex = 4; // Settings is at index 4
-
-  final Tenant _landlordTenant = Tenant(
-    fullName: 'Rajiv Shrestha',
-    phone: '98400744502',
-    rentAmount: 0.0,
-    depositAmount: 0.0,
-    startDate: '2082 Poush 08',
-    propertyId: 1, // Placeholder
+  User? _userProfile;
+  bool _isLoading = true;
+  String _error = '';
+  
+  Tenant get _landlordTenant => Tenant(
+    id: _userProfile?.id ?? 0,
+    fullName: _userProfile?.fullName ?? 'N/A',
+    phone: _userProfile?.phone ?? 'N/A',
+    email: _userProfile?.email ?? 'N/A',
+    address: _userProfile?.address ?? 'N/A',
+    rentAmount: 0,
+    depositAmount: 0,
+    startDate: 'N/A',
+    propertyId: 0,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() {
+      _isLoading = true;
+      _error = '';
+    });
+
+    try {
+      final profile = await ApiService().getLandlordProfile();
+      if (mounted) {
+        setState(() {
+          _userProfile = profile;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Failed to load profile: $e';
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +118,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _error.isNotEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(_error),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: _loadProfile,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -91,27 +145,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  RichText(
-                    text: TextSpan(
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                      ),
-                      children: [
-                        const TextSpan(text: 'Settings '),
-                        TextSpan(
-                          text: 'Vault',
-                          style: TextStyle(color: Colors.red[600]),
-                        ),
-                      ],
+                  const Text(
+                    'Keys & Config',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Text(
-                    'Manage your personal metadata and security architecture.',
+                    'Manage your configuration settings',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 13,
                       color: Colors.grey[600],
                     ),
                   ),
@@ -122,9 +168,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 24),
 
             // Profile Card
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: ProfileCard(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: ProfileCard(user: _userProfile),
             ),
 
             const SizedBox(height: 24),
@@ -135,24 +181,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Row(
                 children: [
                   TabButton(
-                    icon: Icons.person_outline,
-                    label: 'Legal Profile',
+                    icon: Icons.edit_outlined,
+                    label: 'Modify',
                     isSelected: _selectedTab == 0,
                     onTap: () => setState(() => _selectedTab = 0),
                   ),
                   const SizedBox(width: 8),
                   TabButton(
                     icon: Icons.lock_outline,
-                    label: 'Security Vault',
+                    label: 'Security',
                     isSelected: _selectedTab == 1,
                     onTap: () => setState(() => _selectedTab = 1),
                   ),
                   const SizedBox(width: 8),
                   TabButton(
-                    icon: Icons.account_circle_outlined,
-                    label: 'Account',
+                    icon: Icons.card_membership_outlined,
+                    label: 'Subscription',
                     isSelected: _selectedTab == 2,
                     onTap: () => setState(() => _selectedTab = 2),
+                  ),
+                  const SizedBox(width: 8),
+                  TabButton(
+                    icon: Icons.account_circle_outlined,
+                    label: 'Account',
+                    isSelected: _selectedTab == 3,
+                    onTap: () => setState(() => _selectedTab = 3),
                   ),
                 ],
               ),
@@ -167,11 +220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {},
-        backgroundColor: const Color(0xFFE91E63),
-        child: const Icon(Icons.add),
-      ),
+
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         selectedItemColor: const Color(0xFFE91E63),
@@ -254,18 +303,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildTabContent() {
     switch (_selectedTab) {
       case 0:
-      // Legal Profile Tab
+      // Modify Tab (Personal Details)
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: IdentityDetailsCard(tenant: _landlordTenant),
+          child: IdentityDetailsCard(
+            tenant: _landlordTenant,
+            onProfileUpdated: _loadProfile,
+          ),
         );
       case 1:
-      // Security Vault Tab
+      // Security Tab
         return const Padding(
           padding: EdgeInsets.symmetric(horizontal: 24),
           child: SecurityVaultTab(),
         );
       case 2:
+      // Subscription Tab
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Center(
+              child: Text(
+                'Subscription settings coming soon',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.grey,
+                ),
+              ),
+            ),
+          ),
+        );
+      case 3:
       // Account Tab
         return const AccountTab();
       default:

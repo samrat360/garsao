@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import 'package:dio/dio.dart';
 import '../models/property.dart';
+import '../models/unit.dart';
 import '../services/api_service.dart';
-import 'package:http_parser/http_parser.dart';
+
+import '../models/tenant.dart';
 
 class AddTenantScreen extends StatefulWidget {
-  const AddTenantScreen({super.key});
+  final Tenant? tenant;
+  const AddTenantScreen({super.key, this.tenant});
 
   @override
   State<AddTenantScreen> createState() => _AddTenantScreenState();
@@ -17,7 +19,7 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   Property? _selectedProperty;
-  final _unitCtrl = TextEditingController();
+  Unit? _selectedUnit;
   final _rentCtrl = TextEditingController();
   final _feeCtrl = TextEditingController();
   final _depositCtrl = TextEditingController();
@@ -27,7 +29,9 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
   final _freqCtrl = TextEditingController(text: '1');
 
   List<Property> _properties = [];
+  List<Unit> _units = [];
   bool _isLoadingProperties = true;
+  bool _isLoadingUnits = false;
   File? _profileImage;
   File? _contractFile;
   bool _isSubmitting = false;
@@ -36,26 +40,62 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
   void initState() {
     super.initState();
     _loadProperties();
+    if (widget.tenant != null) {
+      _nameCtrl.text = widget.tenant!.fullName;
+      _phoneCtrl.text = widget.tenant!.phone;
+      _rentCtrl.text = widget.tenant!.rentAmount.toString();
+      _commenceCtrl.text = widget.tenant!.startDate ?? '';
+    }
   }
 
   Future<void> _loadProperties() async {
     try {
-      final response = await ApiService().dio.get('/landlord/properties');
-      final List data = response.data;
+      final properties = await ApiService().getProperties();
       if (mounted) {
         setState(() {
-          _properties = data.map((json) => Property.fromJson(json)).toList();
+          _properties = properties;
           _isLoadingProperties = false;
+          if (widget.tenant != null) {
+            _selectedProperty = _properties.firstWhere(
+              (p) => p.id == widget.tenant!.propertyId,
+              orElse: () => _properties.first,
+            );
+            if (_selectedProperty != null) {
+               _loadUnits(_selectedProperty!.id!);
+            }
+          }
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _isLoadingProperties = false;
-        });
+        setState(() => _isLoadingProperties = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to load properties: $e')),
         );
+      }
+    }
+  }
+
+  Future<void> _loadUnits(int propertyId) async {
+    setState(() => _isLoadingUnits = true);
+    try {
+      final allUnits = await ApiService().getUnits();
+      if (mounted) {
+        setState(() {
+          _units = allUnits.where((u) => u.propertyId == propertyId).toList();
+          _isLoadingUnits = false;
+          if (widget.tenant != null) {
+            try {
+              _selectedUnit = _units.firstWhere((u) => u.id == widget.tenant!.unitId);
+            } catch (_) {
+              _selectedUnit = _units.isNotEmpty ? _units.first : null;
+            }
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingUnits = false);
       }
     }
   }
@@ -85,48 +125,36 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final formData = FormData.fromMap({
-        'full_name': _nameCtrl.text,
-        'phone': _phoneCtrl.text,
-        'rent_amount': double.tryParse(_rentCtrl.text) ?? 0.0,
-        'start_date': _commenceCtrl.text, // Format YYYY-MM-DD
-        'property_id': _selectedProperty!.id,
-      });
+      final tenantData = Tenant(
+        id: widget.tenant?.id ?? 0,
+        fullName: _nameCtrl.text,
+        phone: _phoneCtrl.text,
+        rentAmount: double.tryParse(_rentCtrl.text) ?? 0.0,
+        depositAmount: double.tryParse(_depositCtrl.text) ?? 0.0,
+        startDate: _commenceCtrl.text,
+        propertyId: _selectedProperty!.id!,
+        unitId: _selectedUnit?.id,
+      );
 
-      if (_profileImage != null) {
-        formData.files.add(MapEntry(
-          'profile_photo',
-          await MultipartFile.fromFile(
-            _profileImage!.path,
-            filename: 'profile.jpg',
-            contentType: MediaType('image', 'jpeg'),
-          ),
-        ));
+      if (widget.tenant == null) {
+        await ApiService().addTenant(tenantData, _contractFile, _profileImage);
+      } else {
+        await ApiService().updateTenant(widget.tenant!.id!, tenantData, _contractFile, _profileImage);
       }
-
-      if (_contractFile != null) {
-        formData.files.add(MapEntry(
-          'contract_file',
-          await MultipartFile.fromFile(
-            _contractFile!.path,
-            filename: 'contract.pdf', // Or actual extension
-            contentType: MediaType('application', 'pdf'),
-          ),
-        ));
-      }
-
-      await ApiService().dio.post('/landlord/tenants', data: formData);
 
       if (mounted) {
-        Navigator.pop(context);
+        Navigator.pop(context, true);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tenant onboarded successfully!'), backgroundColor: Color(0xFFE91E63)),
+          SnackBar(
+            content: Text('Tenant ${widget.tenant == null ? 'onboarded' : 'updated'} successfully!'), 
+            backgroundColor: const Color(0xFFE91E63)
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Onboarding failed: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Action failed: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -138,7 +166,6 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
-    _unitCtrl.dispose();
     _rentCtrl.dispose();
     _feeCtrl.dispose();
     _depositCtrl.dispose();
@@ -160,9 +187,9 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Add New Tenant',
-          style: TextStyle(
+        title: Text(
+          widget.tenant == null ? 'Add New Tenant' : 'Edit Tenant',
+          style: const TextStyle(
             color: Colors.black,
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -187,9 +214,9 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   RichText(
-                    text: const TextSpan(
+                    text: TextSpan(
                       children: [
-                        TextSpan(
+                        const TextSpan(
                           text: 'Onboard ',
                           style: TextStyle(
                             fontSize: 28,
@@ -198,8 +225,8 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                           ),
                         ),
                         TextSpan(
-                          text: 'New Tenant',
-                          style: TextStyle(
+                          text: widget.tenant == null ? 'New Tenant' : 'Tenant Details',
+                          style: const TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFFE91E63),
@@ -266,7 +293,7 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                     child: _isLoadingProperties 
                         ? const LinearProgressIndicator()
                         : DropdownButtonFormField<Property>(
-                      initialValue: _selectedProperty,
+                      value: _selectedProperty,
                       hint: Text(
                         'Select from inventory',
                         style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
@@ -284,6 +311,8 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                       onChanged: (v) {
                         setState(() {
                           _selectedProperty = v;
+                          _selectedUnit = null; // Reset unit
+                          if (v != null) _loadUnits(v.id!);
                         });
                       },
                     ),
@@ -292,7 +321,37 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
 
                   _buildLabel('UNIT / FLAT NO'),
                   const SizedBox(height: 8),
-                  _buildTextField(_unitCtrl, 'e.g. 101, 3B'),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: _isLoadingUnits 
+                        ? const LinearProgressIndicator()
+                        : DropdownButtonFormField<Unit>(
+                      value: _selectedUnit,
+                      hint: Text(
+                        'Select unit',
+                        style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                      ),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                      items: _units.map((u) {
+                        return DropdownMenuItem(
+                          value: u,
+                          child: Text(u.unitNumber, style: const TextStyle(fontSize: 14)),
+                        );
+                      }).toList(),
+                      onChanged: (v) {
+                        setState(() {
+                          _selectedUnit = v;
+                        });
+                      },
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -476,14 +535,14 @@ class _AddTenantScreenState extends State<AddTenantScreen> {
                 ),
                 child: _isSubmitting 
                     ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Row(
+                    : Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.check_circle_outline, size: 20),
-                    SizedBox(width: 8),
+                    const Icon(Icons.check_circle_outline, size: 20),
+                    const SizedBox(width: 8),
                     Text(
-                      'AUTHORIZE ONBOARDING',
-                      style: TextStyle(
+                      widget.tenant == null ? 'AUTHORIZE ONBOARDING' : 'UPDATE TENANT',
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.5,

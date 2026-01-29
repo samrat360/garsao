@@ -6,7 +6,6 @@ import 'properties_screen.dart';
 import '../models/dashboard_data.dart';
 import '../services/api_service.dart';
 import 'package:intl/intl.dart';
-import 'package:dio/dio.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 
@@ -36,24 +35,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _error = '';
     });
     try {
-      final response = await ApiService().dio.get('/landlord/dashboard');
+      final data = await ApiService().getLandlordDashboard();
       if (mounted) {
         setState(() {
-          _dashboardData = DashboardData.fromJson(response.data);
-          _isLoading = false;
-        });
-      }
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 401) {
-        if (mounted) {
-          // Token expired or invalid
-          Provider.of<AuthProvider>(context, listen: false).logout();
-        }
-        return;
-      }
-      if (mounted) {
-        setState(() {
-          _error = 'Failed to load dashboard: ${e.response?.data?['message'] ?? e.message}';
+          _dashboardData = data;
           _isLoading = false;
         });
       }
@@ -110,10 +95,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: RefreshIndicator(
+        onRefresh: _loadData,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             // Date Header
             Container(
               color: Colors.white,
@@ -130,9 +118,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       letterSpacing: 0.5,
                     ),
                   ),
-                  const Text(
-                    '2082 Poush 08',
-                    style: TextStyle(
+                  Text(
+                    DateFormat('yyyy MMMM dd').format(DateTime.now()),
+                    style: const TextStyle(
                       fontSize: 14,
                       color: Colors.black,
                       fontWeight: FontWeight.w600,
@@ -213,7 +201,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 Expanded(
                                   child: _buildStatCard(
                                     title: 'TOTAL TENANTS',
-                                    value: '${_dashboardData?.activeTenants ?? 0}',
+                                    value: '${_dashboardData?.totalTenants ?? 0}',
                                     subtitle: 'Active residents',
                                     icon: Icons.people_outline,
                                     iconBgColor: const Color(0xFFE3F2FD),
@@ -224,7 +212,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 Expanded(
                                   child: _buildStatCard(
                                     title: 'MONTHLY REVENUE',
-                                    value: 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.financialSummary.totalRevenue ?? 0)}',
+                                    value: 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.monthlyIncome ?? 0)}',
                                     subtitle: 'Current cycle',
                                     icon: Icons.account_balance_wallet_outlined,
                                     iconBgColor: const Color(0xFFE8F5E9),
@@ -239,7 +227,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 Expanded(
                                   child: _buildStatCard(
                                     title: 'PENDING PAYMENTS',
-                                    value: 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.financialSummary.pendingPayments ?? 0)}',
+                                    value: 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.pendingDues ?? 0)}',
                                     subtitle: 'Action required',
                                     icon: Icons.warning_amber_outlined,
                                     iconBgColor: const Color(0xFFFFF3E0),
@@ -290,9 +278,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    _buildRevenueRow('This Month', 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.financialSummary.totalRevenue ?? 0)}'),
+                    _buildRevenueRow('This Month', 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.monthlyIncome ?? 0)}'),
                     const SizedBox(height: 12),
-                    _buildRevenueRow('Pending', 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.financialSummary.pendingPayments ?? 0)}'),
+                    _buildRevenueRow('Pending', 'Rs. ${NumberFormat("#,##,###").format(_dashboardData?.pendingDues ?? 0)}'),
                   ],
                 ),
               ),
@@ -337,6 +325,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: 20),
                     _buildHealthMetric('OCCUPANCY RATE', (_dashboardData?.occupancyRate ?? 0) * 100, const Color(0xFFE91E63)),
+                    const SizedBox(height: 12),
+                    _buildHealthMetric('COLLECTION RATE', (_dashboardData?.collectionRate ?? 0) * 100, const Color(0xFF4CAF50)),
+                    const SizedBox(height: 12),
+                    _buildHealthMetric('RETENTION RATE', (_dashboardData?.retentionRate ?? 0) * 100, const Color(0xFF2196F3)),
                   ],
                 ),
               ),
@@ -344,231 +336,74 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
             const SizedBox(height: 20),
 
-            // Recent Tenants
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      RichText(
-                        text: const TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Recent ',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
-                              ),
+            // Tenants Due Soon
+            if (_dashboardData?.tenantsDueSoon.isNotEmpty ?? false)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RichText(
+                      text: const TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Tenants ',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
                             ),
-                            TextSpan(
-                              text: 'Tenants',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFE91E63),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {},
-                        child: const Text(
-                          'Explore All Tenants →',
-                          style: TextStyle(
-                            color: Color(0xFFE91E63),
-                            fontWeight: FontWeight.w600,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Text(
-                    'Latest additions to your network',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: Colors.grey.shade200,
-                              child: const Icon(Icons.person, color: Colors.grey),
+                          TextSpan(
+                            text: 'Due Soon',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFE91E63),
                             ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Rahul Gandhi',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    'GHARSACHO VILLA',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.email_outlined,
-                              color: Colors.grey.shade400,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'FULLY PAID',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF4CAF50),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Monthly Cycle',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.grey.shade600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                const Text(
-                                  'Rs. 0',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red.shade50,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Text(
-                                    'ARREARS',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.red,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: 1.0,
-                            backgroundColor: Colors.grey.shade200,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF4CAF50),
-                            ),
-                            minHeight: 8,
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '100% COLLECTED',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.grey.shade600,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ...(_dashboardData!.tenantsDueSoon.map((tenant) => Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 10,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.timer_outlined, color: Colors.orange),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              tenant,
+                              style: const TextStyle(
+                                fontSize: 16,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            Text(
-                              'GOAL: Rs. 10,000',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.grey.shade600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: OutlinedButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(Icons.add, color: Color(0xFFE91E63)),
-                      label: const Text(
-                        'Add New Tenant',
-                        style: TextStyle(
-                          color: Color(0xFFE91E63),
-                          fontWeight: FontWeight.bold,
-                        ),
+                          ),
+                          const Icon(Icons.chevron_right, color: Colors.grey),
+                        ],
                       ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFFE91E63)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                    )).toList()),
+                  ],
+                ),
               ),
-            ),
 
             const SizedBox(height: 80),
           ],
+        ),
         ),
       ),
       floatingActionButton: FloatingActionButton(

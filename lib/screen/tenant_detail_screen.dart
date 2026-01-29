@@ -3,6 +3,7 @@ import '../widget/identity_detail_card.dart';
 import '../models/tenant.dart';
 import '../services/api_service.dart';
 import 'package:intl/intl.dart';
+import 'add_tenant_screen.dart';
 
 class TenantDetailScreen extends StatelessWidget {
   final Tenant tenant;
@@ -184,7 +185,7 @@ class TenantDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'TENANT ID: ${tenant.id}',
+                      'TENANT ID: ${tenant.id ?? "N/A"}',
                       style: TextStyle(
                         fontSize: 10,
                         color: Colors.grey[400],
@@ -226,11 +227,23 @@ class TenantDetailScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildActionButton(Icons.download, 'Export Data'),
+              _buildActionButton(context, Icons.download, 'Export Data'),
               const SizedBox(width: 8),
-              _buildActionButton(Icons.edit_outlined, 'Modify'),
+              _buildActionButton(context, Icons.edit_outlined, 'Modify', onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => AddTenantScreen(tenant: tenant)),
+                );
+                if (result == true && context.mounted) {
+                  // If updated, we might want to refresh, but since it's stateless, 
+                  // we might need to pop back to the list which will refresh.
+                  Navigator.pop(context, true);
+                }
+              }),
               const SizedBox(width: 8),
-              _buildActionButton(Icons.delete_outline, 'Delete', color: Colors.red),
+              _buildActionButton(context, Icons.delete_outline, 'Delete', color: Colors.red, onPressed: () {
+                _confirmDeleteTenant(context);
+              }),
             ],
           ),
         ],
@@ -238,10 +251,10 @@ class TenantDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButton(IconData icon, String label, {Color? color}) {
+  Widget _buildActionButton(BuildContext context, IconData icon, String label, {Color? color, VoidCallback? onPressed}) {
     return Expanded(
       child: OutlinedButton.icon(
-        onPressed: () {},
+        onPressed: onPressed ?? () {},
         icon: Icon(icon, size: 16, color: color ?? Colors.grey[800]),
         label: Text(
           label,
@@ -257,6 +270,40 @@ class TenantDetailScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
           ),
         ),
+      ),
+    );
+  }
+
+  void _confirmDeleteTenant(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Tenant'),
+        content: Text('Are you sure you want to delete ${tenant.fullName}? This action cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              try {
+                await ApiService().deleteTenant(tenant.id!);
+                if (context.mounted) {
+                  Navigator.pop(context); // Close dialog
+                  Navigator.pop(context, true); // Close screen and signal refresh
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Tenant deleted successfully')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
     );
   }
@@ -291,21 +338,21 @@ class TenantDetailScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'FULLY PAID',
+                    (tenant.depositCompleted ?? false) ? 'FULLY PAID' : 'PENDING DEPOSIT',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF00C853),
+                      color: (tenant.depositCompleted ?? false) ? const Color(0xFF00C853) : Colors.orange,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'Monthly Cycle: Clear',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    'Next Due: ${tenant.nextRentDue ?? "N/A"}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
               ),
@@ -323,7 +370,7 @@ class TenantDetailScreen extends StatelessWidget {
                     'ARREARS AMOUNT',
                     style: TextStyle(
                       fontSize: 10,
-                      color: Colors.red[300],
+                      color: (tenant.depositCompleted ?? false) ? Colors.grey : Colors.red[300],
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -593,7 +640,7 @@ class TenantDetailScreen extends StatelessWidget {
               const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
               const SizedBox(width: 4),
               Text(
-                'Location data not available',
+                tenant.address ?? 'Location data not available',
                 style: TextStyle(fontSize: 12, color: Colors.grey[600]),
               ),
             ],
@@ -661,7 +708,7 @@ class TenantDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    tenant.id.toString(),
+                    tenant.id?.toString() ?? 'N/A',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,

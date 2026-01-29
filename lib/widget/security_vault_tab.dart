@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screen/change_password_screen.dart';
 
 class SecurityVaultTab extends StatelessWidget {
   const SecurityVaultTab({super.key});
@@ -8,15 +9,22 @@ class SecurityVaultTab extends StatelessWidget {
     return Column(
       children: [
         _buildSecurityItem(
+          context: context,
           icon: Icons.lock_outline,
           title: 'Update Password',
           subtitle: 'Change your authentication credentials',
           onTap: () {
-            // Handle update password
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ChangePasswordScreen(),
+              ),
+            );
           },
         ),
         const SizedBox(height: 16),
         _buildSecurityItem(
+          context: context,
           icon: Icons.fingerprint,
           title: 'Biometric Authentication',
           subtitle: 'Enable fingerprint or face recognition',
@@ -28,6 +36,7 @@ class SecurityVaultTab extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _buildSecurityItem(
+          context: context,
           icon: Icons.security_outlined,
           title: 'Two-Factor Authentication',
           subtitle: 'Add an extra layer of security',
@@ -39,6 +48,7 @@ class SecurityVaultTab extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _buildSecurityItem(
+          context: context,
           icon: Icons.history,
           title: 'Login History',
           subtitle: 'Check your recent active sessions',
@@ -51,6 +61,7 @@ class SecurityVaultTab extends StatelessWidget {
   }
 
   Widget _buildSecurityItem({
+    required BuildContext context,
     required IconData icon,
     required String title,
     required String subtitle,
